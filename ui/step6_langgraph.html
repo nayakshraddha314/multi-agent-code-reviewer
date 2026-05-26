@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 6 — LangGraph Code Reviewer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #7c83fd; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+  .btn.primary:hover { background: #6670e8; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .panel { padding: 28px; overflow-y: auto; }
+  .panel-left { border-right: 1px solid #2d3148; }
+  .panel-right { background: #13161f; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  h2 { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 20px; }
+  label { font-size: 12px; font-weight: 600; color: #64748b; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  textarea { width: 100%; padding: 10px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 7px; color: #e2e8f0; font-size: 12px; font-family: 'Fira Code', monospace; resize: vertical; line-height: 1.6; margin-bottom: 10px; }
+  textarea:focus { outline: none; border-color: #7c83fd; }
+
+  /* Interactive graph */
+  .graph-container { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 16px; margin-bottom: 16px; position: relative; }
+  .graph-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .graph-title { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+  .node-select { padding: 5px 10px; background: #0d1117; border: 1px solid #2d3148; border-radius: 6px; color: #94a3b8; font-size: 12px; }
+
+  .g-node { cursor: pointer; transition: all 0.15s; }
+  .g-node rect { rx: 8; }
+  .g-node text { font-family: 'Segoe UI', sans-serif; font-size: 12px; font-weight: 700; }
+  .g-node.selected rect { stroke-width: 3; filter: drop-shadow(0 0 6px rgba(124,131,253,0.6)); }
+
+  .node-detail { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 14px; margin-top: 10px; min-height: 80px; }
+  .node-detail-title { font-size: 12px; font-weight: 700; color: #7c83fd; margin-bottom: 8px; }
+  .node-detail-body { font-size: 12px; color: #94a3b8; line-height: 1.6; }
+  .node-detail-body code { color: #a5b4fc; background: #1a1d2e; padding: 1px 5px; border-radius: 3px; }
+
+  .state-flow { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .state-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #1a1d2e; border-radius: 6px; border: 1px solid #2d3148; font-size: 12px; }
+  .state-key { color: #a5b4fc; font-family: monospace; min-width: 100px; }
+  .state-arrow { color: #4f56b5; }
+  .state-writer { color: #4ade80; font-size: 11px; }
+
+  .code-preview { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px; color: #e2e8f0; white-space: pre; overflow-x: auto; line-height: 1.7; max-height: calc(100vh - 200px); }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .comment { color: #8b949e; } .num { color: #79c0ff; } .dec { color: #ffa657; }
+  .copy-btn { margin-top: 8px; padding: 7px 14px; background: #2d3148; border: 1px solid #3d4265; border-radius: 6px; color: #94a3b8; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #3d4265; color: #e2e8f0; }
+  .copy-btn.copied { background: #1e2a1e; border-color: #2d5a2d; color: #4ade80; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.new { background: #1e3a2a; color: #4ade80; border: 1px solid #166534; }
+  .tag.lg { background: #1e2a3a; color: #818cf8; border: 1px solid #3730a3; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot" title="Bug Finder">2</a>
+    <a href="step3_handoff.html" class="step-dot" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot" title="LangGraph Concept">5</a>
+    <a href="step6_langgraph.html" class="step-dot active" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step5_langgraph_concept.html" class="btn">← Prev</a>
+    <a href="dashboard.html" class="btn primary">Dashboard →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Interactive Graph + Config -->
+  <div class="panel panel-left">
+    <h1>Code Reviewer in LangGraph</h1>
+    <div class="subtitle">Step 6 of 6 · 15 min · <span class="tag lg">LangGraph</span> <span class="tag new">Fan-out/Fan-in</span></div>
+
+    <div class="graph-container">
+      <div class="graph-header">
+        <div class="graph-title">Click a node to inspect it</div>
+        <select class="node-select" id="nodeSelect" onchange="selectNode(this.value)">
+          <option value="">Select node...</option>
+          <option value="START">START</option>
+          <option value="orchestrate">orchestrate</option>
+          <option value="bug_finder">bug_finder</option>
+          <option value="style_agent">style_agent</option>
+          <option value="summarizer">summarizer</option>
+          <option value="END">END</option>
+        </select>
+      </div>
+
+      <svg id="graph" viewBox="0 0 360 300" width="100%" style="max-height:280px;">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0,8 3,0 6" fill="#3d4265"/>
+          </marker>
+          <marker id="arr-g" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0,8 3,0 6" fill="#22c55e"/>
+          </marker>
+        </defs>
+        <!-- Edges -->
+        <line x1="180" y1="30" x2="180" y2="68" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="155" y1="98" x2="95" y2="140" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arr-g)"/>
+        <line x1="205" y1="98" x2="265" y2="140" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arr-g)"/>
+        <line x1="95" y1="168" x2="155" y2="208" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="265" y1="168" x2="205" y2="208" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="180" y1="235" x2="180" y2="268" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arr)"/>
+        <!-- Parallel label -->
+        <rect x="130" y="110" width="100" height="18" rx="4" fill="#1e2a1e" stroke="#166534" stroke-width="1"/>
+        <text x="180" y="123" text-anchor="middle" fill="#4ade80" font-size="10" font-family="'Segoe UI'" font-weight="700">∥ parallel fan-out</text>
+
+        <!-- Nodes -->
+        <g class="g-node" id="n-START" onclick="selectNode('START')">
+          <rect x="150" y="8" width="60" height="24" fill="#1e2a1e" stroke="#22c55e" stroke-width="1.5" rx="12"/>
+          <text x="180" y="24" text-anchor="middle" fill="#4ade80">START</text>
+        </g>
+        <g class="g-node" id="n-orchestrate" onclick="selectNode('orchestrate')">
+          <rect x="120" y="70" width="120" height="32" fill="#1e2135" stroke="#7c83fd" stroke-width="1.5" rx="8"/>
+          <text x="180" y="90" text-anchor="middle" fill="#a5b4fc">orchestrate</text>
+        </g>
+        <g class="g-node" id="n-bug_finder" onclick="selectNode('bug_finder')">
+          <rect x="30" y="138" width="110" height="32" fill="#2a1e1e" stroke="#ef4444" stroke-width="1.5" rx="8"/>
+          <text x="85" y="158" text-anchor="middle" fill="#fca5a5">bug_finder</text>
+        </g>
+        <g class="g-node" id="n-style_agent" onclick="selectNode('style_agent')">
+          <rect x="220" y="138" width="110" height="32" fill="#2a1e2a" stroke="#8b5cf6" stroke-width="1.5" rx="8"/>
+          <text x="275" y="158" text-anchor="middle" fill="#c4b5fd">style_agent</text>
+        </g>
+        <g class="g-node" id="n-summarizer" onclick="selectNode('summarizer')">
+          <rect x="120" y="208" width="120" height="32" fill="#2a1e10" stroke="#f59e0b" stroke-width="1.5" rx="8"/>
+          <text x="180" y="228" text-anchor="middle" fill="#fcd34d">summarizer</text>
+        </g>
+        <g class="g-node" id="n-END" onclick="selectNode('END')">
+          <rect x="150" y="270" width="60" height="24" fill="#1e2135" stroke="#64748b" stroke-width="1.5" rx="12"/>
+          <text x="180" y="286" text-anchor="middle" fill="#94a3b8">END</text>
+        </g>
+      </svg>
+
+      <div class="node-detail" id="nodeDetail">
+        <div class="node-detail-title">Click a node to see details</div>
+        <div class="node-detail-body">Select any node from the graph above to see what it does, what state it reads and writes, and how it connects to other nodes.</div>
+      </div>
+    </div>
+
+    <h2>State Flow</h2>
+    <div class="state-flow">
+      <div class="state-row"><span class="state-key">code</span><span class="state-arrow">→</span><span class="state-writer">set at invoke() time</span></div>
+      <div class="state-row"><span class="state-key">bugs</span><span class="state-arrow">→</span><span class="state-writer">written by bug_finder</span></div>
+      <div class="state-row"><span class="state-key">style_notes</span><span class="state-arrow">→</span><span class="state-writer">written by style_agent</span></div>
+      <div class="state-row"><span class="state-key">summary</span><span class="state-arrow">→</span><span class="state-writer">written by summarizer</span></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Full Code -->
+  <div class="panel panel-right">
+    <h1 style="color:#fff;">Full Implementation</h1>
+    <div class="subtitle">The complete LangGraph code — compare with step4_orchestrator.py</div>
+
+    <div class="code-preview" id="codePreview"></div>
+    <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy code</button>
+  </div>
+</div>
+
+<script>
+const nodeInfo = {
+  START: {
+    title: "START — Entry point",
+    body: "The graph starts here. Called when you run <code>graph.invoke(initial_state)</code>. Automatically transitions to the first connected node (orchestrate)."
+  },
+  orchestrate: {
+    title: "orchestrate — Fan-out dispatcher",
+    body: "Returns a list of <code>Send('node_name', partial_state)</code> objects. This tells LangGraph to run <code>bug_finder</code> and <code>style_agent</code> in parallel. Reads: <code>state['code']</code>."
+  },
+  bug_finder: {
+    title: "bug_finder — Worker node",
+    body: "Runs the Bug Finder agent loop (calls Claude + tool). Returns <code>{'bugs': [...]}</code>. LangGraph merges this into the shared state. Reads: <code>code</code>. Writes: <code>bugs</code>."
+  },
+  style_agent: {
+    title: "style_agent — Worker node",
+    body: "Runs the Style Agent (no tools needed). Returns <code>{'style_notes': [...]}</code>. Runs in parallel with bug_finder. Reads: <code>code</code>. Writes: <code>style_notes</code>."
+  },
+  summarizer: {
+    title: "summarizer — Fan-in node",
+    body: "LangGraph waits for BOTH <code>bug_finder</code> and <code>style_agent</code> before running this node. Reads <code>bugs</code> + <code>style_notes</code> (both populated). Writes: <code>summary</code>."
+  },
+  END: {
+    title: "END — Terminal node",
+    body: "Graph execution stops here. <code>graph.invoke()</code> returns the final state with all fields populated: code, bugs, style_notes, summary."
+  }
+};
+
+function selectNode(name) {
+  if (!name) return;
+  document.querySelectorAll('.g-node').forEach(n => n.classList.remove('selected'));
+  const el = document.getElementById('n-' + name);
+  if (el) el.classList.add('selected');
+  document.getElementById('nodeSelect').value = name;
+  const info = nodeInfo[name];
+  document.getElementById('nodeDetail').innerHTML = `
+    <div class="node-detail-title">${info.title}</div>
+    <div class="node-detail-body">${info.body}</div>`;
+}
+
+const fullCode = `import json, operator
+from typing import Annotated, TypedDict
+import anthropic
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
+
+# ── Shared State ──────────────────────────────────
+class ReviewState(TypedDict):
+    code: str
+    bugs: Annotated[list, operator.add]        # append-merge
+    style_notes: Annotated[list, operator.add] # append-merge
+    summary: str
+
+MODEL = "claude-sonnet-4-6"
+client = anthropic.Anthropic()
+
+# ── Node: Orchestrate (fan-out) ───────────────────
+def orchestrate(state: ReviewState):
+    return [
+        Send("bug_finder", {"code": state["code"]}),
+        Send("style_agent", {"code": state["code"]}),
+    ]
+
+# ── Node: Bug Finder ──────────────────────────────
+def bug_finder(state: ReviewState) -> dict:
+    bugs = run_agent_loop(
+        system="You are a Bug Finder. Call run_linter. Return JSON.",
+        user_msg=f"Find bugs:\\n{state['code']}",
+        tools=[LINTER_TOOL],
+    )
+    return {"bugs": bugs}  # partial state update
+
+# ── Node: Style Agent ─────────────────────────────
+def style_agent(state: ReviewState) -> dict:
+    notes = run_agent_loop(
+        system="You are a Style Agent. Return JSON style notes.",
+        user_msg=f"Review style:\\n{state['code']}",
+    )
+    return {"style_notes": notes}
+
+# ── Node: Summarizer (fan-in) ─────────────────────
+def summarizer(state: ReviewState) -> dict:
+    # Both bugs and style_notes are populated by now
+    response = client.messages.create(
+        model=MODEL, max_tokens=1024,
+        system="Summarize this code review as a report.",
+        messages=[{"role": "user", "content":
+            f"Bugs: {state['bugs']}\\nStyle: {state['style_notes']}"}],
+    )
+    return {"summary": response.content[0].text}
+
+# ── Build + Run Graph ─────────────────────────────
+def build_and_run(code: str) -> ReviewState:
+    builder = StateGraph(ReviewState)
+
+    builder.add_node("orchestrate", orchestrate)
+    builder.add_node("bug_finder", bug_finder)
+    builder.add_node("style_agent", style_agent)
+    builder.add_node("summarizer", summarizer)
+
+    builder.add_edge(START, "orchestrate")
+    # orchestrate returns Send() → auto fan-out
+    builder.add_edge("bug_finder", "summarizer")
+    builder.add_edge("style_agent", "summarizer")
+    builder.add_edge("summarizer", END)
+
+    graph = builder.compile()
+
+    return graph.invoke({
+        "code": code,
+        "bugs": [],
+        "style_notes": [],
+        "summary": "",
+    })
+
+# ── Run ───────────────────────────────────────────
+if __name__ == "__main__":
+    result = build_and_run(YOUR_CODE)
+    print(result["summary"])`;
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function syntaxHighlight(code) {
+  return escapeHtml(code)
+    .replace(/(#[^\n]*)/g, '<span class="comment">$1</span>')
+    .replace(/\b(import|from|def|return|while|if|for|in|True|False|None|and|or|not|async|await|class)\b/g, '<span class="kw">$1</span>')
+    .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>');
+}
+
+document.getElementById('codePreview').innerHTML = syntaxHighlight(fullCode);
+
+function copyCode() {
+  navigator.clipboard.writeText(fullCode).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy code'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+</script>
+</body>
+</html>

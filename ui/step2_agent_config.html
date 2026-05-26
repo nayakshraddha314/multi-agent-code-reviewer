@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 2 — Bug Finder Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #7c83fd; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+  .btn.primary:hover { background: #6670e8; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .panel { padding: 28px; overflow-y: auto; }
+  .panel-left { border-right: 1px solid #2d3148; }
+  .panel-right { background: #13161f; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  h2 { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 20px; }
+  label { font-size: 12px; font-weight: 600; color: #64748b; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  input[type="text"], select { width: 100%; padding: 9px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 7px; color: #e2e8f0; font-size: 13px; margin-bottom: 14px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #7c83fd; }
+  textarea { width: 100%; padding: 10px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 7px; color: #e2e8f0; font-size: 12px; font-family: 'Fira Code', monospace; resize: vertical; line-height: 1.6; margin-bottom: 14px; }
+
+  /* Agent diagram */
+  .agent-visual { background: #1a1d2e; border: 2px solid #7c83fd; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .agent-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .agent-icon { width: 36px; height: 36px; background: #7c83fd; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .agent-name-display { font-weight: 700; font-size: 15px; color: #fff; }
+  .agent-model-display { font-size: 11px; color: #64748b; }
+  .flow-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .pill { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pill.input { background: #1e3a5a; color: #60a5fa; border: 1px solid #1e40af; }
+  .pill.tool { background: #1e3a2a; color: #4ade80; border: 1px solid #166534; }
+  .pill.output { background: #3a1e3a; color: #c084fc; border: 1px solid #6b21a8; }
+  .pill.llm { background: #3a2a1e; color: #fb923c; border: 1px solid #7c2d12; }
+  .arrow { color: #4f56b5; font-size: 14px; }
+
+  .tool-list { display: flex; flex-direction: column; gap: 8px; }
+  .tool-item { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 8px; padding: 10px 14px; }
+  .tool-name { font-size: 12px; font-weight: 700; color: #4ade80; font-family: monospace; margin-bottom: 3px; }
+  .tool-desc { font-size: 11px; color: #64748b; }
+  .tool-remove { float: right; color: #ef4444; cursor: pointer; font-size: 13px; }
+  .add-tool { display: flex; gap: 8px; margin-top: 8px; }
+  .add-tool input { margin-bottom: 0; flex: 1; }
+  .add-tool button { padding: 9px 14px; background: #1e3a2a; border: 1px solid #166534; border-radius: 7px; color: #4ade80; cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .add-tool button:hover { background: #166534; }
+
+  .code-preview { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px; color: #e2e8f0; white-space: pre; overflow-x: auto; line-height: 1.7; }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .comment { color: #8b949e; } .fn { color: #d2a8ff; } .var { color: #ffa657; } .num { color: #79c0ff; }
+  .copy-btn { margin-top: 8px; padding: 7px 14px; background: #2d3148; border: 1px solid #3d4265; border-radius: 6px; color: #94a3b8; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #3d4265; color: #e2e8f0; }
+  .copy-btn.copied { background: #1e2a1e; border-color: #2d5a2d; color: #4ade80; }
+
+  .concept-box { background: #1a2235; border: 1px solid #1e40af; border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+  .concept-box p { font-size: 13px; color: #93c5fd; line-height: 1.6; }
+  .concept-box strong { color: #60a5fa; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.concept { background: #1e2a3a; color: #60a5fa; border: 1px solid #1e40af; }
+  .tag.code { background: #1e2a1e; color: #4ade80; border: 1px solid #166534; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot active" title="Bug Finder Agent">2</a>
+    <a href="step3_handoff.html" class="step-dot" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot" title="LangGraph">5</a>
+    <a href="step6_langgraph.html" class="step-dot" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step1_concept.html" class="btn">← Prev</a>
+    <a href="step3_handoff.html" class="btn primary">Next →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Config -->
+  <div class="panel panel-left">
+    <h1>Bug Finder Agent</h1>
+    <div class="subtitle">Step 2 of 6 · 10 min · <span class="tag concept">Agent Loop</span> <span class="tag code">Tool Use</span></div>
+
+    <div class="agent-visual" id="agentVisual">
+      <div class="agent-header">
+        <div class="agent-icon">🐛</div>
+        <div>
+          <div class="agent-name-display" id="displayName">BugFinderAgent</div>
+          <div class="agent-model-display" id="displayModel">claude-sonnet-4-6</div>
+        </div>
+      </div>
+      <div class="flow-row">
+        <span class="pill input">code (str)</span>
+        <span class="arrow">→</span>
+        <span class="pill llm">Claude</span>
+        <span class="arrow">→</span>
+        <span class="pill tool">run_linter()</span>
+        <span class="arrow">→</span>
+        <span class="pill output">bugs (JSON list)</span>
+      </div>
+    </div>
+
+    <div class="concept-box">
+      <p><strong>Tool use pattern:</strong> The agent calls <code>run_linter</code> automatically. Claude sees the tool definition, decides when to call it, and incorporates the result into its final answer. You just provide the tool schema and handle the execution.</p>
+    </div>
+
+    <label>Agent Name</label>
+    <input type="text" id="agentName" value="BugFinderAgent" oninput="updateAll()">
+
+    <label>Model</label>
+    <select id="agentModel" onchange="updateAll()">
+      <option value="claude-sonnet-4-6" selected>claude-sonnet-4-6</option>
+      <option value="claude-haiku-4-5-20251001">claude-haiku-4-5-20251001</option>
+      <option value="claude-opus-4-6">claude-opus-4-6</option>
+    </select>
+
+    <label>System Prompt</label>
+    <textarea id="systemPrompt" rows="6" oninput="updateAll()">You are a Bug Finder agent. Analyze Python code and identify bugs, errors, and logical issues.
+
+Call the run_linter tool first, then return a JSON list:
+[{"line": <int>, "severity": "error"|"warning", "description": "...", "fix": "..."}]</textarea>
+
+    <label>Tools</label>
+    <div class="tool-list" id="toolList"></div>
+    <div class="add-tool">
+      <input type="text" id="newToolName" placeholder="tool name, e.g. run_tests">
+      <button onclick="addTool()">+ Add Tool</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Code Preview -->
+  <div class="panel panel-right">
+    <h1 style="color:#fff;">Live Code Preview</h1>
+    <div class="subtitle">Edits on the left update this Python code in real time</div>
+
+    <h2 style="margin-top:0">Generated Python</h2>
+    <div class="code-preview" id="codePreview"></div>
+    <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy code</button>
+
+    <h2 style="margin-top:24px">How the loop works</h2>
+    <div style="background:#0d1117; border:1px solid #2d3148; border-radius:8px; padding:14px 16px; font-size:12px; color:#94a3b8; line-height:1.7;">
+      <div style="margin-bottom:6px"><span style="color:#7c83fd">while True:</span>  ← keep looping until done</div>
+      <div style="margin-bottom:6px; padding-left:16px"><span style="color:#4ade80">response = client.messages.create(...)</span></div>
+      <div style="margin-bottom:6px; padding-left:16px"><span style="color:#ffa657">if stop_reason == "end_turn":</span>  ← model is done</div>
+      <div style="margin-bottom:6px; padding-left:32px"><span style="color:#60a5fa">return parse_result()</span>  ← extract JSON</div>
+      <div style="margin-bottom:6px; padding-left:16px"><span style="color:#ffa657">if stop_reason == "tool_use":</span>  ← model wants a tool</div>
+      <div style="padding-left:32px"><span style="color:#60a5fa">execute tools → append results → continue</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const defaultTools = [{ name: "run_linter", desc: "Runs a static linter on Python code" }];
+let tools = [...defaultTools];
+
+function renderTools() {
+  const list = document.getElementById('toolList');
+  list.innerHTML = tools.map((t, i) => `
+    <div class="tool-item">
+      <span class="tool-remove" onclick="removeTool(${i})">✕</span>
+      <div class="tool-name">${t.name}(code)</div>
+      <div class="tool-desc">${t.desc}</div>
+    </div>
+  `).join('');
+}
+
+function addTool() {
+  const name = document.getElementById('newToolName').value.trim();
+  if (!name) return;
+  tools.push({ name, desc: "Custom tool" });
+  document.getElementById('newToolName').value = '';
+  renderTools();
+  updateCode();
+}
+
+function removeTool(i) {
+  tools.splice(i, 1);
+  renderTools();
+  updateCode();
+}
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function syntaxHighlight(code) {
+  return escapeHtml(code)
+    .replace(/(#[^\n]*)/g, '<span class="comment">$1</span>')
+    .replace(/\b(import|from|def|return|while|if|for|in|True|False|None|and|or|not|async|await|class|type)\b/g, '<span class="kw">$1</span>')
+    .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>')
+    .replace(/"""[\s\S]*?"""/g, m => `<span class="str">${m}</span>`)
+    .replace(/\b(\d+)\b/g, '<span class="num">$1</span>');
+}
+
+function updateAll() {
+  document.getElementById('displayName').textContent = document.getElementById('agentName').value || 'Agent';
+  document.getElementById('displayModel').textContent = document.getElementById('agentModel').value;
+  updateCode();
+}
+
+function updateCode() {
+  const name = document.getElementById('agentName').value || 'BugFinderAgent';
+  const model = document.getElementById('agentModel').value;
+  const prompt = document.getElementById('systemPrompt').value;
+  const funcName = 'run_' + name.toLowerCase().replace(/[^a-z0-9]/g,'_');
+  const toolsDecl = tools.map(t =>
+    `    {\n        "name": "${t.name}",\n        "description": "${t.desc}",\n        "input_schema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},\n    }`
+  ).join(',\n');
+
+  const code = `import json
+import anthropic
+
+MODEL = "${model}"
+
+SYSTEM_PROMPT = """${prompt}"""
+
+TOOLS = [
+${toolsDecl}
+]
+
+def ${funcName}(code: str) -> list[dict]:
+    client = anthropic.Anthropic()
+    messages = [{"role": "user", "content": f"Find bugs:\\n\\n\`\`\`python\\n{code}\\n\`\`\`"}]
+
+    while True:  # agent loop
+        response = client.messages.create(
+            model=MODEL, max_tokens=1024,
+            system=SYSTEM_PROMPT, tools=TOOLS,
+            messages=messages,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+
+        if response.stop_reason == "end_turn":
+            # Extract JSON list from final text
+            for block in response.content:
+                if hasattr(block, "text"):
+                    text = block.text
+                    return json.loads(text[text.find("["):text.rfind("]")+1])
+            return []
+
+        if response.stop_reason == "tool_use":
+            results = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    result = dispatch_tool(block.name, block.input)
+                    results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": json.dumps(result),
+                    })
+            messages.append({"role": "user", "content": results})`;
+
+  document.getElementById('codePreview').innerHTML = syntaxHighlight(code);
+}
+
+function copyCode() {
+  const el = document.getElementById('codePreview');
+  navigator.clipboard.writeText(el.textContent).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy code'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+renderTools();
+updateAll();
+</script>
+</body>
+</html>

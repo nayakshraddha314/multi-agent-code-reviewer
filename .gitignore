@@ -1,0 +1,38 @@
+# Secrets & credentials — NEVER commit these
+.env
+.env.*
+*.env
+.secrets
+secrets.json
+credentials.json
+config.local.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+pip-wheel-metadata/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs & output
+*.log
+audit_*.json

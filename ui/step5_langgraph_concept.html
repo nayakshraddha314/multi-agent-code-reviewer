@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 5 — What is LangGraph?</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #7c83fd; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+  .btn.primary:hover { background: #6670e8; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .panel { padding: 28px; overflow-y: auto; }
+  .panel-left { border-right: 1px solid #2d3148; }
+  .panel-right { background: #13161f; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  h2 { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 20px; }
+
+  /* Side-by-side comparison */
+  .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .comp-col { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 16px; }
+  .comp-col.raw { border-color: #3d4265; }
+  .comp-col.lg { border-color: #7c83fd; }
+  .comp-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #2d3148; }
+  .raw .comp-title { color: #94a3b8; }
+  .lg .comp-title { color: #818cf8; }
+  .comp-item { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+  .comp-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+  .comp-text { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  .comp-text strong { color: #e2e8f0; }
+
+  /* Graph visualization */
+  .graph-viz { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .graph-canvas { position: relative; height: 240px; }
+  .g-node { position: absolute; border: 2px solid; border-radius: 8px; padding: 8px 12px; text-align: center; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+  .g-node:hover { transform: scale(1.05); }
+  .g-node.start { border-color: #22c55e; background: #1e2a1e; color: #4ade80; left: 50%; transform: translateX(-50%); top: 0; }
+  .g-node.start:hover { transform: translateX(-50%) scale(1.05); }
+  .g-node.orch { border-color: #7c83fd; background: #1e2135; color: #a5b4fc; left: 50%; transform: translateX(-50%); top: 60px; }
+  .g-node.orch:hover { transform: translateX(-50%) scale(1.05); }
+  .g-node.bug { border-color: #ef4444; background: #2a1e1e; color: #fca5a5; left: 20%; top: 130px; }
+  .g-node.style { border-color: #8b5cf6; background: #2a1e2a; color: #c4b5fd; right: 20%; top: 130px; }
+  .g-node.summ { border-color: #f59e0b; background: #2a1e10; color: #fcd34d; left: 50%; transform: translateX(-50%); top: 195px; }
+  .g-node.summ:hover { transform: translateX(-50%) scale(1.05); }
+  .g-node.end { border-color: #64748b; background: #1e2135; color: #94a3b8; left: 50%; transform: translateX(-50%); top: 260px; }
+  .g-node.end:hover { transform: translateX(-50%) scale(1.05); }
+  .g-edge { position: absolute; pointer-events: none; }
+  .edge-label { position: absolute; font-size: 10px; color: #64748b; background: #1a1d2e; padding: 1px 5px; border-radius: 3px; }
+  svg.edges { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  svg.edges line { stroke: #3d4265; stroke-width: 1.5; marker-end: url(#arrow); }
+  svg.edges line.parallel { stroke: #22c55e; stroke-dasharray: 4 2; }
+
+  .state-box { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .state-field { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e2135; }
+  .state-field:last-child { border-bottom: none; }
+  .state-key { font-family: monospace; font-size: 12px; color: #a5b4fc; }
+  .state-type { font-family: monospace; font-size: 11px; color: #64748b; }
+  .state-who { font-size: 11px; color: #4ade80; }
+
+  .concept-box { background: #1a2235; border: 1px solid #1e40af; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .concept-box p { font-size: 13px; color: #93c5fd; line-height: 1.6; }
+  .concept-box strong { color: #60a5fa; }
+
+  .code-preview { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px; color: #e2e8f0; white-space: pre; overflow-x: auto; line-height: 1.7; }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .comment { color: #8b949e; } .num { color: #79c0ff; } .dec { color: #ffa657; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.new { background: #1e3a2a; color: #4ade80; border: 1px solid #166534; }
+  .tag.concept { background: #1e2a3a; color: #60a5fa; border: 1px solid #1e40af; }
+  .tabs { display: flex; gap: 2px; margin-bottom: 12px; }
+  .tab { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #2d3148; border-bottom: none; color: #64748b; background: #1a1d2e; }
+  .tab.active { color: #e2e8f0; background: #0d1117; border-color: #3d4265; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot" title="Bug Finder">2</a>
+    <a href="step3_handoff.html" class="step-dot" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot active" title="LangGraph">5</a>
+    <a href="step6_langgraph.html" class="step-dot" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step4_orchestrator.html" class="btn">← Prev</a>
+    <a href="step6_langgraph.html" class="btn primary">Next →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Concept -->
+  <div class="panel panel-left">
+    <h1>What is LangGraph?</h1>
+    <div class="subtitle">Step 5 of 6 · 5 min · <span class="tag new">Part 2 Starts</span> <span class="tag concept">Graph Model</span></div>
+
+    <div class="comparison">
+      <div class="comp-col raw">
+        <div class="comp-title">Raw API (Part 1)</div>
+        <div class="comp-item"><div class="comp-icon">📝</div><div class="comp-text"><strong>Imperative:</strong> you write the loops, if-statements, asyncio calls</div></div>
+        <div class="comp-item"><div class="comp-icon">🔧</div><div class="comp-text"><strong>Explicit control:</strong> you manage state, passing it between functions</div></div>
+        <div class="comp-item"><div class="comp-icon">🔍</div><div class="comp-text"><strong>Transparent:</strong> easy to read and debug exactly what happens</div></div>
+        <div class="comp-item"><div class="comp-icon">📦</div><div class="comp-text"><strong>No deps:</strong> just <code>anthropic</code></div></div>
+      </div>
+      <div class="comp-col lg">
+        <div class="comp-title">LangGraph (Part 2)</div>
+        <div class="comp-item"><div class="comp-icon">🗺️</div><div class="comp-text"><strong>Declarative:</strong> define nodes + edges, framework runs the loop</div></div>
+        <div class="comp-item"><div class="comp-icon">🗃️</div><div class="comp-text"><strong>Shared state:</strong> TypedDict passed through all nodes automatically</div></div>
+        <div class="comp-item"><div class="comp-icon">🔄</div><div class="comp-text"><strong>Built-in:</strong> fan-out/fan-in, checkpointing, streaming</div></div>
+        <div class="comp-item"><div class="comp-icon">📦</div><div class="comp-text"><strong>Requires:</strong> <code>langgraph</code>, <code>langchain-anthropic</code></div></div>
+      </div>
+    </div>
+
+    <h2>The Graph Visualization</h2>
+    <div class="graph-viz">
+      <div style="font-size:11px; color:#64748b; margin-bottom:12px;">Hover over nodes to see what they do</div>
+      <div class="graph-canvas" id="graphCanvas">
+        <svg class="edges" viewBox="0 0 400 320">
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#3d4265"/>
+            </marker>
+            <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#22c55e"/>
+            </marker>
+          </defs>
+          <!-- START → orchestrate -->
+          <line x1="200" y1="22" x2="200" y2="58" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <!-- orchestrate → bug_finder (parallel) -->
+          <line x1="175" y1="88" x2="110" y2="128" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arrow-green)"/>
+          <!-- orchestrate → style_agent (parallel) -->
+          <line x1="225" y1="88" x2="290" y2="128" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arrow-green)"/>
+          <!-- bug_finder → summarizer -->
+          <line x1="110" y1="155" x2="175" y2="195" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <!-- style_agent → summarizer -->
+          <line x1="290" y1="155" x2="225" y2="195" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arrow)"/>
+          <!-- summarizer → END -->
+          <line x1="200" y1="220" x2="200" y2="258" stroke="#3d4265" stroke-width="1.5" marker-end="url(#arrow)"/>
+        </svg>
+        <!-- Nodes -->
+        <div class="g-node start" style="width:70px; padding:6px 10px; font-size:11px;" title="graph.invoke() called here">START</div>
+        <div class="g-node orch" style="width:110px;" title="Decides to fan-out to both workers">orchestrate</div>
+        <div class="g-node bug" style="width:100px;" title="Runs Bug Finder agent, updates state.bugs">bug_finder</div>
+        <div class="g-node style" style="width:100px;" title="Runs Style agent, updates state.style_notes">style_agent</div>
+        <div class="g-node summ" style="width:100px;" title="Fan-in: combines bugs + style_notes">summarizer</div>
+        <div class="g-node end" style="width:70px; padding:6px 10px; font-size:11px; top:265px" title="Final state returned to caller">END</div>
+        <!-- Parallel label -->
+        <div style="position:absolute; top:100px; left:50%; transform:translateX(-50%); font-size:10px; color:#22c55e; background:#1e2a1e; padding:2px 6px; border-radius:4px; border:1px solid #166534;">∥ parallel fan-out</div>
+      </div>
+    </div>
+
+    <div class="concept-box">
+      <p><strong>Key insight:</strong> LangGraph manages the execution loop for you. You define <em>what</em> nodes do and <em>how</em> they connect. The graph engine handles <em>when</em> things run, including parallel fan-out/fan-in via <code>Send()</code>.</p>
+    </div>
+  </div>
+
+  <!-- RIGHT: State + Code -->
+  <div class="panel panel-right">
+    <h1 style="color:#fff;">The Shared State</h1>
+    <div class="subtitle">Every node reads from and writes to this TypedDict</div>
+
+    <h2 style="margin-top:0">ReviewState</h2>
+    <div class="state-box">
+      <div class="state-field">
+        <span class="state-key">code: str</span>
+        <span class="state-who">set at start</span>
+      </div>
+      <div class="state-field">
+        <span class="state-key">bugs: list</span>
+        <span class="state-who">bug_finder writes</span>
+      </div>
+      <div class="state-field">
+        <span class="state-key">style_notes: list</span>
+        <span class="state-who">style_agent writes</span>
+      </div>
+      <div class="state-field">
+        <span class="state-key">summary: str</span>
+        <span class="state-who">summarizer writes</span>
+      </div>
+    </div>
+
+    <h2>Graph Construction</h2>
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('state')">State</div>
+      <div class="tab" onclick="showTab('nodes')">Nodes</div>
+      <div class="tab" onclick="showTab('edges')">Edges + Run</div>
+    </div>
+    <div class="code-preview" id="codePreview"></div>
+  </div>
+</div>
+
+<script>
+let activeTab = 'state';
+
+const codes = {
+  state: `import operator
+from typing import Annotated, TypedDict
+
+class ReviewState(TypedDict):
+    # Input field: set once at start
+    code: str
+
+    # Worker outputs: Annotated[list, operator.add]
+    # means "append to existing list" (not overwrite)
+    # This is crucial for parallel fan-in!
+    bugs: Annotated[list, operator.add]
+    style_notes: Annotated[list, operator.add]
+
+    # Final output: simple string
+    summary: str
+
+# Initial state passed to graph.invoke():
+initial_state = {
+    "code": your_buggy_code,
+    "bugs": [],          # starts empty
+    "style_notes": [],   # starts empty
+    "summary": "",       # starts empty
+}`,
+
+  nodes: `from langgraph.graph import StateGraph, START, END
+from langgraph.types import Send
+
+# Each node is just a Python function
+# It receives state and returns a PARTIAL update
+
+def orchestrate(state: ReviewState):
+    # Return Send() objects to trigger parallel fan-out
+    return [
+        Send("bug_finder", {"code": state["code"]}),
+        Send("style_agent", {"code": state["code"]}),
+    ]
+
+def bug_finder(state: ReviewState) -> dict:
+    bugs = run_agent_loop(...)  # your agent code
+    return {"bugs": bugs}  # LangGraph merges this in
+
+def style_agent(state: ReviewState) -> dict:
+    notes = run_agent_loop(...)
+    return {"style_notes": notes}
+
+def summarizer(state: ReviewState) -> dict:
+    # state.bugs and state.style_notes are BOTH populated
+    # because fan-in waits for both workers to finish
+    report = generate_report(state["bugs"], state["style_notes"])
+    return {"summary": report}`,
+
+  edges: `builder = StateGraph(ReviewState)
+
+# Register nodes
+builder.add_node("orchestrate", orchestrate)
+builder.add_node("bug_finder", bug_finder)
+builder.add_node("style_agent", style_agent)
+builder.add_node("summarizer", summarizer)
+
+# Define flow
+builder.add_edge(START, "orchestrate")
+# orchestrate returns Send() → LangGraph auto fan-out
+builder.add_edge("bug_finder", "summarizer")   # fan-in
+builder.add_edge("style_agent", "summarizer")  # fan-in
+builder.add_edge("summarizer", END)
+
+# Compile and run
+graph = builder.compile()
+final_state = graph.invoke({
+    "code": your_code,
+    "bugs": [],
+    "style_notes": [],
+    "summary": "",
+})
+print(final_state["summary"])  # the final report`
+};
+
+function showTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['state','nodes','edges'][i] === tab);
+  });
+  updateCode();
+}
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function syntaxHighlight(code) {
+  return escapeHtml(code)
+    .replace(/(#[^\n]*)/g, '<span class="comment">$1</span>')
+    .replace(/\b(import|from|def|return|while|if|for|in|True|False|None|and|or|not|async|await|class|type)\b/g, '<span class="kw">$1</span>')
+    .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>')
+    .replace(/(@\w+)/g, '<span class="dec">$1</span>');
+}
+
+function updateCode() {
+  document.getElementById('codePreview').innerHTML = syntaxHighlight(codes[activeTab]);
+}
+
+updateCode();
+</script>
+</body>
+</html>

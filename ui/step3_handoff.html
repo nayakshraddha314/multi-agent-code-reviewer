@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 3 — Sequential Handoff</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #7c83fd; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+  .btn.primary:hover { background: #6670e8; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .panel { padding: 28px; overflow-y: auto; }
+  .panel-left { border-right: 1px solid #2d3148; }
+  .panel-right { background: #13161f; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  h2 { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 20px; }
+  label { font-size: 12px; font-weight: 600; color: #64748b; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  textarea { width: 100%; padding: 10px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 7px; color: #e2e8f0; font-size: 12px; font-family: 'Fira Code', monospace; resize: vertical; line-height: 1.6; margin-bottom: 14px; }
+  textarea:focus { outline: none; border-color: #7c83fd; }
+
+  /* Handoff diagram */
+  .pipeline { margin: 20px 0; }
+  .agent-card { background: #1a1d2e; border: 2px solid; border-radius: 10px; padding: 14px 16px; margin-bottom: 4px; }
+  .agent-card.bug { border-color: #ef4444; }
+  .agent-card.style { border-color: #8b5cf6; }
+  .agent-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .agent-num { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .bug .agent-num { background: #ef4444; color: white; }
+  .style .agent-num { background: #8b5cf6; color: white; }
+  .agent-card-name { font-weight: 700; font-size: 14px; }
+  .bug .agent-card-name { color: #fca5a5; }
+  .style .agent-card-name { color: #c4b5fd; }
+  .agent-desc { font-size: 12px; color: #64748b; margin-bottom: 8px; }
+  .input-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .badge-code { background: #1e3a5a; color: #60a5fa; border: 1px solid #1e40af; }
+  .badge-bugs { background: #3a1e1e; color: #fca5a5; border: 1px solid #7f1d1d; }
+  .badge-notes { background: #2a1e3a; color: #c4b5fd; border: 1px solid #4c1d95; }
+
+  .handoff-arrow { display: flex; align-items: center; gap: 8px; margin: 6px 0 6px 16px; }
+  .handoff-line { flex: 1; max-width: 180px; height: 2px; background: linear-gradient(to right, #ef4444, #8b5cf6); border-radius: 2px; }
+  .handoff-label { font-size: 11px; color: #94a3b8; padding: 2px 8px; background: #1e2135; border-radius: 4px; border: 1px solid #2d3148; }
+
+  .concept-box { background: #1a2235; border: 1px solid #1e40af; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .concept-box p { font-size: 13px; color: #93c5fd; line-height: 1.6; }
+  .concept-box strong { color: #60a5fa; }
+
+  .code-preview { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px; color: #e2e8f0; white-space: pre; overflow-x: auto; line-height: 1.7; }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .comment { color: #8b949e; } .num { color: #79c0ff; }
+  .copy-btn { margin-top: 8px; padding: 7px 14px; background: #2d3148; border: 1px solid #3d4265; border-radius: 6px; color: #94a3b8; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #3d4265; color: #e2e8f0; }
+  .copy-btn.copied { background: #1e2a1e; border-color: #2d5a2d; color: #4ade80; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.concept { background: #1e2a3a; color: #60a5fa; border: 1px solid #1e40af; }
+  .tag.new { background: #1e3a2a; color: #4ade80; border: 1px solid #166534; }
+  .tabs { display: flex; gap: 2px; margin-bottom: 12px; }
+  .tab { padding: 7px 14px; border-radius: 6px 6px 0 0; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #2d3148; border-bottom: none; color: #64748b; background: #1a1d2e; }
+  .tab.active { color: #e2e8f0; background: #0d1117; border-color: #3d4265; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot" title="Bug Finder">2</a>
+    <a href="step3_handoff.html" class="step-dot active" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot" title="LangGraph">5</a>
+    <a href="step6_langgraph.html" class="step-dot" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step2_agent_config.html" class="btn">← Prev</a>
+    <a href="step4_orchestrator.html" class="btn primary">Next →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Config -->
+  <div class="panel panel-left">
+    <h1>Sequential Handoff</h1>
+    <div class="subtitle">Step 3 of 6 · 10 min · <span class="tag concept">Context Passing</span> <span class="tag new">New: Handoff</span></div>
+
+    <div class="pipeline">
+      <div class="agent-card bug">
+        <div class="agent-card-header">
+          <div class="agent-num">1</div>
+          <div class="agent-card-name">Bug Finder Agent</div>
+        </div>
+        <div class="agent-desc">Input: <span class="input-badge badge-code">code</span> → Output: <span class="input-badge badge-bugs">bugs list</span></div>
+        <label style="margin-top:8px">System Prompt</label>
+        <textarea id="bugPrompt" rows="3" oninput="updateCode()">You are a Bug Finder agent. Find bugs in Python code.
+Call run_linter first. Return JSON list of bugs.</textarea>
+      </div>
+
+      <div class="handoff-arrow">
+        <div style="width:16px; height:2px; background:#ef4444;"></div>
+        <div class="handoff-line"></div>
+        <div class="handoff-label">bugs passed as context ↓</div>
+      </div>
+
+      <div class="agent-card style">
+        <div class="agent-card-header">
+          <div class="agent-num">2</div>
+          <div class="agent-card-name">Style Agent</div>
+        </div>
+        <div class="agent-desc">Input: <span class="input-badge badge-code">code</span> + <span class="input-badge badge-bugs">bugs</span> → Output: <span class="input-badge badge-notes">style notes</span></div>
+        <label style="margin-top:8px">System Prompt</label>
+        <textarea id="stylePrompt" rows="4" oninput="updateCode()">You are a Style Review agent. Check code for PEP 8 and style issues.
+You receive: the code AND bugs already found.
+Focus ONLY on style — do NOT repeat bugs.
+Return JSON list of style notes.</textarea>
+      </div>
+    </div>
+
+    <div class="concept-box">
+      <p><strong>Handoff pattern:</strong> Agent 1's output becomes part of Agent 2's input message. This lets Agent 2 build on Agent 1's work without repeating it. Context is passed <em>explicitly</em> — no magic, just string formatting.</p>
+    </div>
+  </div>
+
+  <!-- RIGHT: Code Preview -->
+  <div class="panel panel-right">
+    <h1 style="color:#fff;">The Handoff in Code</h1>
+    <div class="subtitle">See exactly how context passes between agents</div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('pipeline')">Pipeline</div>
+      <div class="tab" onclick="showTab('agent1')">Agent 1</div>
+      <div class="tab" onclick="showTab('agent2')">Agent 2 (with handoff)</div>
+    </div>
+
+    <div class="code-preview" id="codePreview"></div>
+    <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy code</button>
+  </div>
+</div>
+
+<script>
+let activeTab = 'pipeline';
+
+const codes = {
+  pipeline: () => {
+    const bugP = document.getElementById('bugPrompt').value.replace(/"/g, '\\"').replace(/\n/g,'\\n');
+    const styleP = document.getElementById('stylePrompt').value.replace(/"/g, '\\"').replace(/\n/g,'\\n');
+    return `# ── Handoff Pipeline ──────────────────────────────
+def review_code(code: str) -> dict:
+    """Run Bug Finder → pass output → Style Agent."""
+
+    # Stage 1: Bug Finder receives just the code
+    bugs = run_agent(
+        system="${bugP}",
+        user_message=f"Find bugs:\\n\\n\`\`\`python\\n{code}\\n\`\`\`",
+    )
+
+    # ── HANDOFF ─────────────────────────────────────
+    # Bug Finder's output becomes part of Style Agent's input
+    bugs_json = json.dumps(bugs, indent=2)
+    style_input = (
+        f"Review style issues.\\n\\n"
+        f"Code:\\n\`\`\`python\\n{code}\\n\`\`\`\\n\\n"
+        f"Bugs already found (do NOT repeat):\\n{bugs_json}"
+    )
+    # ─────────────────────────────────────────────────
+
+    # Stage 2: Style Agent receives code + bugs context
+    style_notes = run_agent(
+        system="${styleP}",
+        user_message=style_input,  # ← context passed here
+    )
+
+    return {"bugs": bugs, "style_notes": style_notes}`;
+  },
+  agent1: () => `# ── Agent 1: Bug Finder ──────────────────────────
+BUG_SYSTEM = """${document.getElementById('bugPrompt').value}"""
+
+def run_bug_finder(code: str) -> list:
+    client = anthropic.Anthropic()
+    messages = [{"role": "user", "content":
+        f"Find bugs in:\\n\`\`\`python\\n{code}\\n\`\`\`"}]
+    # ... agent loop (see step2_bug_finder.py)
+    return bugs  # list of {"line", "severity", "description", "fix"}`,
+  agent2: () => `# ── Agent 2: Style Agent (receives handoff context) ─
+STYLE_SYSTEM = """${document.getElementById('stylePrompt').value}"""
+
+def run_style_agent(code: str, bugs: list) -> list:
+    client = anthropic.Anthropic()
+
+    # Context includes BOTH code and prior agent's findings
+    user_message = (
+        f"Review style.\\n\\n"
+        f"Code:\\n\`\`\`python\\n{code}\\n\`\`\`\\n\\n"
+        f"Bugs found by Bug Finder (skip these):\\n"
+        f"{json.dumps(bugs, indent=2)}"  # ← handoff
+    )
+
+    messages = [{"role": "user", "content": user_message}]
+    # ... agent loop (no tools needed for style review)
+    return style_notes  # list of {"line", "category", "note", "suggestion"}`
+};
+
+function showTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['pipeline','agent1','agent2'][i] === tab);
+  });
+  updateCode();
+}
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function syntaxHighlight(code) {
+  return escapeHtml(code)
+    .replace(/(#[^\n]*)/g, '<span class="comment">$1</span>')
+    .replace(/\b(import|from|def|return|while|if|for|in|True|False|None|and|or|not|async|await|type)\b/g, '<span class="kw">$1</span>')
+    .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>')
+    .replace(/("""[\s\S]*?""")/g, '<span class="str">$1</span>');
+}
+
+function updateCode() {
+  const code = codes[activeTab]();
+  document.getElementById('codePreview').innerHTML = syntaxHighlight(code);
+}
+
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById('codePreview').textContent).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy code'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+updateCode();
+</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Raw API vs LangGraph</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #f59e0b; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+
+  .hero { padding: 32px 40px 24px; border-bottom: 1px solid #2d3148; }
+  .hero h1 { font-size: 26px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .hero p { font-size: 14px; color: #64748b; max-width: 600px; }
+  .hero-badges { display: flex; gap: 8px; margin-top: 12px; }
+  .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid; }
+  .badge.green { background: #1e2a1e; color: #4ade80; border-color: #166534; }
+  .badge.blue { background: #1e2a3a; color: #60a5fa; border-color: #1e40af; }
+  .badge.purple { background: #2a1e3a; color: #c4b5fd; border-color: #4c1d95; }
+
+  .content { padding: 28px 40px; }
+
+  /* Side-by-side comparison table */
+  .comparison-table { width: 100%; border-collapse: collapse; margin-bottom: 32px; }
+  .comparison-table th { padding: 12px 16px; text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #64748b; border-bottom: 2px solid #2d3148; }
+  .comparison-table th.raw-col { color: #94a3b8; }
+  .comparison-table th.lg-col { color: #818cf8; }
+  .comparison-table td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #1e2135; vertical-align: top; }
+  .comparison-table tr:hover td { background: #1a1d2e; }
+  .comparison-table td.category { color: #64748b; font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .comparison-table td.raw { color: #94a3b8; }
+  .comparison-table td.lg { color: #a5b4fc; }
+  .win { color: #4ade80; font-weight: 600; }
+  .neutral { color: #fbbf24; }
+  .lose { color: #f87171; }
+
+  /* Patterns coverage */
+  .patterns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .pattern-card { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 10px; padding: 16px; }
+  .pattern-icon { font-size: 24px; margin-bottom: 8px; }
+  .pattern-title { font-size: 13px; font-weight: 700; color: #e2e8f0; margin-bottom: 4px; }
+  .pattern-desc { font-size: 12px; color: #64748b; line-height: 1.5; margin-bottom: 8px; }
+  .pattern-files { display: flex; flex-direction: column; gap: 3px; }
+  .pattern-file { font-size: 11px; font-family: monospace; }
+  .pattern-file.raw-file { color: #60a5fa; }
+  .pattern-file.lg-file { color: #818cf8; }
+
+  /* Decision guide */
+  .decision-box { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  .when-box { background: #1a1d2e; border-radius: 10px; padding: 18px; }
+  .when-box.raw { border: 1px solid #3d4265; }
+  .when-box.lg { border: 1px solid #7c83fd; }
+  .when-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+  .when-box.raw .when-title { color: #94a3b8; }
+  .when-box.lg .when-title { color: #818cf8; }
+  .when-item { display: flex; gap: 8px; margin-bottom: 7px; font-size: 12px; color: #64748b; line-height: 1.5; }
+  .when-item::before { content: '✓'; flex-shrink: 0; font-weight: 700; }
+  .when-box.raw .when-item::before { color: #4ade80; }
+  .when-box.lg .when-item::before { color: #7c83fd; }
+
+  /* File map */
+  .file-tree { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 12px; line-height: 1.9; }
+  .ft-dir { color: #94a3b8; }
+  .ft-file { color: #60a5fa; cursor: pointer; text-decoration: none; }
+  .ft-file:hover { color: #93c5fd; text-decoration: underline; }
+  .ft-file.lg-file { color: #818cf8; }
+  .ft-file.lg-file:hover { color: #a5b4fc; }
+  .ft-file.html-file { color: #fbbf24; }
+  .ft-file.html-file:hover { color: #fcd34d; }
+  .ft-comment { color: #4b5563; }
+
+  h2 { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 14px; }
+  h3 { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot" title="Bug Finder">2</a>
+    <a href="step3_handoff.html" class="step-dot" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot" title="LangGraph Concept">5</a>
+    <a href="step6_langgraph.html" class="step-dot" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot active" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step6_langgraph.html" class="btn">← Prev</a>
+    <a href="step1_concept.html" class="btn primary">Start Over</a>
+  </div>
+</div>
+
+<div class="hero">
+  <h1>Comparison Dashboard</h1>
+  <p>You've built the same Code Reviewer twice. Here's what you learned and how to choose between the two approaches.</p>
+  <div class="hero-badges">
+    <span class="badge green">4 patterns covered</span>
+    <span class="badge blue">Raw API: 3 files</span>
+    <span class="badge purple">LangGraph: 1 file</span>
+  </div>
+</div>
+
+<div class="content">
+
+  <h2>Raw API vs LangGraph — Side by Side</h2>
+  <table class="comparison-table">
+    <thead>
+      <tr>
+        <th style="width:20%">Aspect</th>
+        <th class="raw-col" style="width:40%">Raw Claude API (Part 1)</th>
+        <th class="lg-col" style="width:40%">LangGraph (Part 2)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="category">Control flow</td>
+        <td class="raw"><span class="win">Explicit</span> — you write the while loop, if-statements, asyncio. You see everything.</td>
+        <td class="lg"><span class="win">Declarative</span> — define nodes + edges. Framework manages execution.</td>
+      </tr>
+      <tr>
+        <td class="category">State management</td>
+        <td class="raw"><span class="neutral">Manual</span> — pass dicts between functions yourself. Easy for small graphs, tedious for large ones.</td>
+        <td class="lg"><span class="win">Automatic</span> — TypedDict shared state, automatic merge on fan-in.</td>
+      </tr>
+      <tr>
+        <td class="category">Parallelism</td>
+        <td class="raw"><span class="neutral">asyncio.gather()</span> — works great, but you wire it yourself.</td>
+        <td class="lg"><span class="win">Send() API</span> — fan-out is built in, no asyncio boilerplate.</td>
+      </tr>
+      <tr>
+        <td class="category">Transparency</td>
+        <td class="raw"><span class="win">Maximum</span> — every line does exactly what you wrote. Easy to debug.</td>
+        <td class="lg"><span class="neutral">Good</span> — graph execution is visible, but more abstraction layers.</td>
+      </tr>
+      <tr>
+        <td class="category">Dependencies</td>
+        <td class="raw"><span class="win">Just <code>anthropic</code></span> — minimal, no lock-in.</td>
+        <td class="lg"><span class="neutral">langgraph + langchain-anthropic</span> — heavier, but more features.</td>
+      </tr>
+      <tr>
+        <td class="category">Checkpointing</td>
+        <td class="raw"><span class="lose">Not included</span> — you'd build it yourself.</td>
+        <td class="lg"><span class="win">Built in</span> — pause/resume, human-in-the-loop checkpoints.</td>
+      </tr>
+      <tr>
+        <td class="category">Streaming</td>
+        <td class="raw"><span class="neutral">Manual</span> — use streaming API, pipe it yourself.</td>
+        <td class="lg"><span class="win">Built in</span> — stream tokens + node events with <code>.stream()</code>.</td>
+      </tr>
+      <tr>
+        <td class="category">Best for</td>
+        <td class="raw"><span class="win">Learning, prototypes, custom pipelines, when you want full control</span></td>
+        <td class="lg"><span class="win">Production apps, complex graphs, teams, when you need durability</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Patterns You Learned</h2>
+  <div class="patterns-grid">
+    <div class="pattern-card">
+      <div class="pattern-icon">🔄</div>
+      <div class="pattern-title">Agent Loop</div>
+      <div class="pattern-desc">LLM + system prompt + while loop + tool dispatch. The fundamental building block.</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step2_bug_finder.py</span>
+      </div>
+    </div>
+    <div class="pattern-card">
+      <div class="pattern-icon">🤝</div>
+      <div class="pattern-title">Sequential Handoff</div>
+      <div class="pattern-desc">Agent A's output becomes part of Agent B's input. Explicit context passing.</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step3_handoff.py</span>
+        <span class="pattern-file lg-file">→ step6_langgraph.py (edges)</span>
+      </div>
+    </div>
+    <div class="pattern-card">
+      <div class="pattern-icon">⚡</div>
+      <div class="pattern-title">Parallel Workers</div>
+      <div class="pattern-desc">Multiple agents run simultaneously. asyncio.gather() or LangGraph Send().</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step4_orchestrator.py</span>
+        <span class="pattern-file lg-file">→ step6_langgraph.py (Send)</span>
+      </div>
+    </div>
+    <div class="pattern-card">
+      <div class="pattern-icon">🎯</div>
+      <div class="pattern-title">Orchestrator</div>
+      <div class="pattern-desc">A meta-agent that decides which workers to call and in what order.</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step4_orchestrator.py</span>
+        <span class="pattern-file lg-file">→ step6_langgraph.py (orchestrate node)</span>
+      </div>
+    </div>
+    <div class="pattern-card">
+      <div class="pattern-icon">🔧</div>
+      <div class="pattern-title">Tool Use</div>
+      <div class="pattern-desc">Agent calls external functions (run_linter). LLM decides when; you execute.</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step2_bug_finder.py</span>
+        <span class="pattern-file raw-file">→ step4_orchestrator.py</span>
+      </div>
+    </div>
+    <div class="pattern-card">
+      <div class="pattern-icon">🌊</div>
+      <div class="pattern-title">Fan-in</div>
+      <div class="pattern-desc">Summarizer waits for all parallel workers to finish before combining results.</div>
+      <div class="pattern-files">
+        <span class="pattern-file raw-file">→ step4_orchestrator.py</span>
+        <span class="pattern-file lg-file">→ step6_langgraph.py (summarizer node)</span>
+      </div>
+    </div>
+  </div>
+
+  <h2>When to Use Which?</h2>
+  <div class="decision-box">
+    <div class="when-box raw">
+      <div class="when-title">Use Raw Claude API when...</div>
+      <div class="when-item">You're learning — maximum visibility</div>
+      <div class="when-item">You need full control over the loop</div>
+      <div class="when-item">Your pipeline is simple (≤4 agents)</div>
+      <div class="when-item">You want minimal dependencies</div>
+      <div class="when-item">You're building a one-off script</div>
+      <div class="when-item">Custom streaming behavior is needed</div>
+    </div>
+    <div class="when-box lg">
+      <div class="when-title">Use LangGraph when...</div>
+      <div class="when-item">You need checkpointing / human-in-the-loop</div>
+      <div class="when-item">Complex graphs with many nodes</div>
+      <div class="when-item">Team needs a shared graph representation</div>
+      <div class="when-item">You want built-in streaming + tracing</div>
+      <div class="when-item">Conditional branching at scale</div>
+      <div class="when-item">Production app with durability requirements</div>
+    </div>
+  </div>
+
+  <h2>File Map</h2>
+  <div class="file-tree">
+<span class="ft-dir">code_reviewer/</span>
+  <span class="ft-dir">├── part1_raw_api/</span>
+  │   <a href="../part1_raw_api/step2_bug_finder.py" class="ft-file">├── step2_bug_finder.py</a>   <span class="ft-comment"># single agent + tool use</span>
+  │   <a href="../part1_raw_api/step3_handoff.py" class="ft-file">├── step3_handoff.py</a>      <span class="ft-comment"># sequential handoff</span>
+  │   <a href="../part1_raw_api/step4_orchestrator.py" class="ft-file">└── step4_orchestrator.py</a> <span class="ft-comment"># orchestrator + parallel + summarizer</span>
+  <span class="ft-dir">├── part2_langgraph/</span>
+  │   <a href="../part2_langgraph/step6_langgraph.py" class="ft-file lg-file">└── step6_langgraph.py</a>    <span class="ft-comment"># full LangGraph rebuild</span>
+  <span class="ft-dir">├── ui/</span>
+  │   <a href="step1_concept.html" class="ft-file html-file">├── step1_concept.html</a>
+  │   <a href="step2_agent_config.html" class="ft-file html-file">├── step2_agent_config.html</a>
+  │   <a href="step3_handoff.html" class="ft-file html-file">├── step3_handoff.html</a>
+  │   <a href="step4_orchestrator.html" class="ft-file html-file">├── step4_orchestrator.html</a>
+  │   <a href="step5_langgraph_concept.html" class="ft-file html-file">├── step5_langgraph_concept.html</a>
+  │   <a href="step6_langgraph.html" class="ft-file html-file">├── step6_langgraph.html</a>
+  │   <a href="dashboard.html" class="ft-file html-file">└── dashboard.html</a>           <span class="ft-comment"># ← you are here</span>
+  <a href="../requirements.txt" class="ft-file">├── requirements.txt</a>
+  <a href="../README.md" class="ft-file">└── README.md</a>
+  </div>
+
+  <div style="margin-top:24px; padding:16px; background:#1a2235; border:1px solid #1e40af; border-radius:8px;">
+    <div style="font-size:13px; color:#93c5fd; line-height:1.7;">
+      <strong style="color:#60a5fa;">Next steps:</strong> Run any Python file directly (<code style="color:#a5b4fc">python step2_bug_finder.py</code>) with your <code style="color:#a5b4fc">ANTHROPIC_API_KEY</code> set. Start with step 2 and work up — each builds on the last.
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

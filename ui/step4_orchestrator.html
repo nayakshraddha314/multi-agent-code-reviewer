@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 4 — Orchestrator + Parallel Workers</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1a1d2e; border-bottom: 1px solid #2d3148; }
+  .nav-title { font-weight: 700; font-size: 14px; color: #7c83fd; }
+  .nav-steps { display: flex; gap: 8px; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #2d3148; color: #94a3b8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+  .step-dot.active { background: #7c83fd; color: white; }
+  .step-dot:hover { background: #4f56b5; color: white; }
+  .nav-arrows { display: flex; gap: 8px; }
+  .btn { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #3d4265; background: #1e2135; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+  .btn:hover { background: #2d3148; color: #e2e8f0; }
+  .btn.primary { background: #7c83fd; border-color: #7c83fd; color: white; }
+  .btn.primary:hover { background: #6670e8; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .panel { padding: 28px; overflow-y: auto; }
+  .panel-left { border-right: 1px solid #2d3148; }
+  .panel-right { background: #13161f; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  h2 { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; margin-top: 20px; }
+  label { font-size: 12px; font-weight: 600; color: #64748b; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  textarea { width: 100%; padding: 10px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 7px; color: #e2e8f0; font-size: 12px; font-family: 'Fira Code', monospace; resize: vertical; line-height: 1.6; margin-bottom: 10px; }
+  textarea:focus { outline: none; border-color: #7c83fd; }
+
+  /* System diagram */
+  .sys-diagram { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .sys-row { display: flex; justify-content: center; gap: 12px; margin: 8px 0; }
+  .sys-agent { border: 2px solid; border-radius: 8px; padding: 10px 14px; text-align: center; min-width: 120px; position: relative; }
+  .sys-agent.orchestrator { border-color: #7c83fd; background: #1e2135; }
+  .sys-agent.worker { border-color: #22c55e; background: #1e2a1e; }
+  .sys-agent.summarizer { border-color: #f59e0b; background: #2a1e10; }
+  .sys-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .orchestrator .sys-label { color: #818cf8; }
+  .worker .sys-label { color: #4ade80; }
+  .summarizer .sys-label { color: #fbbf24; }
+  .sys-name { font-size: 13px; font-weight: 700; color: #fff; }
+  .sys-badge { font-size: 10px; color: #64748b; margin-top: 3px; }
+  .parallel-badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; background: #1e3a1e; color: #4ade80; border: 1px solid #166534; position: absolute; top: -10px; right: -10px; }
+  .sys-arrows { text-align: center; color: #4f56b5; font-size: 14px; margin: 2px 0; }
+  .sys-arrows.split { display: flex; justify-content: center; gap: 60px; }
+  .sys-arrows.split span { color: #4f56b5; }
+  .concept-box { background: #1a2235; border: 1px solid #1e40af; border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .concept-box p { font-size: 13px; color: #93c5fd; line-height: 1.6; }
+  .concept-box strong { color: #60a5fa; }
+  .agent-section { border: 1px solid #2d3148; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .agent-section-title { font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+
+  .code-preview { background: #0d1117; border: 1px solid #2d3148; border-radius: 8px; padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px; color: #e2e8f0; white-space: pre; overflow-x: auto; line-height: 1.7; }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .comment { color: #8b949e; } .num { color: #79c0ff; }
+  .copy-btn { margin-top: 8px; padding: 7px 14px; background: #2d3148; border: 1px solid #3d4265; border-radius: 6px; color: #94a3b8; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #3d4265; color: #e2e8f0; }
+  .copy-btn.copied { background: #1e2a1e; border-color: #2d5a2d; color: #4ade80; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.new { background: #1e3a2a; color: #4ade80; border: 1px solid #166534; }
+  .tag.concept { background: #1e2a3a; color: #60a5fa; border: 1px solid #1e40af; }
+  .tabs { display: flex; gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #2d3148; border-bottom: none; color: #64748b; background: #1a1d2e; }
+  .tab.active { color: #e2e8f0; background: #0d1117; border-color: #3d4265; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-title">Multi-Agent Code Reviewer</div>
+  <div class="nav-steps">
+    <a href="step1_concept.html" class="step-dot" title="What is an Agent?">1</a>
+    <a href="step2_agent_config.html" class="step-dot" title="Bug Finder">2</a>
+    <a href="step3_handoff.html" class="step-dot" title="Handoff">3</a>
+    <a href="step4_orchestrator.html" class="step-dot active" title="Orchestrator">4</a>
+    <a href="step5_langgraph_concept.html" class="step-dot" title="LangGraph">5</a>
+    <a href="step6_langgraph.html" class="step-dot" title="LangGraph Code">6</a>
+    <a href="dashboard.html" class="step-dot" title="Dashboard">★</a>
+    <a href="agent_registry.html" class="step-dot" title="Agent Registry">R</a>
+  </div>
+  <div class="nav-arrows">
+    <a href="step3_handoff.html" class="btn">← Prev</a>
+    <a href="step5_langgraph_concept.html" class="btn primary">Next →</a>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Config -->
+  <div class="panel panel-left">
+    <h1>Orchestrator + Parallel Workers</h1>
+    <div class="subtitle">Step 4 of 6 · 10 min · <span class="tag new">New: asyncio.gather</span> <span class="tag concept">Orchestrator</span></div>
+
+    <!-- System Diagram -->
+    <div class="sys-diagram">
+      <div class="sys-row">
+        <div class="sys-agent orchestrator">
+          <div class="sys-label">Orchestrator</div>
+          <div class="sys-name">Dispatch Agent</div>
+          <div class="sys-badge">routes → workers</div>
+        </div>
+      </div>
+      <div class="sys-arrows split">
+        <span>↙</span>
+        <span>↘</span>
+      </div>
+      <div class="sys-row">
+        <div class="sys-agent worker">
+          <div class="parallel-badge">∥ parallel</div>
+          <div class="sys-label">Worker 1</div>
+          <div class="sys-name">Bug Finder</div>
+          <div class="sys-badge">async</div>
+        </div>
+        <div class="sys-agent worker">
+          <div class="parallel-badge">∥ parallel</div>
+          <div class="sys-label">Worker 2</div>
+          <div class="sys-name">Style Agent</div>
+          <div class="sys-badge">async</div>
+        </div>
+      </div>
+      <div class="sys-arrows">↓</div>
+      <div class="sys-row">
+        <div class="sys-agent summarizer">
+          <div class="sys-label">Fan-in</div>
+          <div class="sys-name">Summarizer</div>
+          <div class="sys-badge">combines all results</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept-box">
+      <p><strong>asyncio.gather():</strong> Both workers start simultaneously. Total time ≈ max(worker1, worker2) instead of worker1 + worker2. For 3+ workers this compounds significantly.</p>
+    </div>
+
+    <!-- Editable agents -->
+    <div class="agent-section" style="border-color:#818cf8">
+      <div class="agent-section-title" style="color:#818cf8">Orchestrator System Prompt</div>
+      <textarea id="orchPrompt" rows="3" oninput="updateCode()">You are an Orchestrator. Given code, call run_bug_finder and run_style_review to dispatch work to specialized agents.</textarea>
+    </div>
+
+    <div class="agent-section" style="border-color:#4ade80">
+      <div class="agent-section-title" style="color:#4ade80">Bug Finder System Prompt</div>
+      <textarea id="bugPrompt" rows="2" oninput="updateCode()">You are a Bug Finder agent. Find bugs. Call run_linter first. Return JSON list.</textarea>
+    </div>
+
+    <div class="agent-section" style="border-color:#4ade80">
+      <div class="agent-section-title" style="color:#4ade80">Style Agent System Prompt</div>
+      <textarea id="stylePrompt" rows="2" oninput="updateCode()">You are a Style Agent. Check PEP 8 and readability. Return JSON list of style notes.</textarea>
+    </div>
+
+    <div class="agent-section" style="border-color:#fbbf24">
+      <div class="agent-section-title" style="color:#fbbf24">Summarizer System Prompt</div>
+      <textarea id="summPrompt" rows="3" oninput="updateCode()">You are a Code Review Summarizer. Write a structured report with:
+Executive Summary, Critical Issues, Style Improvements, Overall Rating.</textarea>
+    </div>
+  </div>
+
+  <!-- RIGHT: Code Preview -->
+  <div class="panel panel-right">
+    <h1 style="color:#fff;">Parallel Execution in Code</h1>
+    <div class="subtitle">asyncio.gather() runs both workers concurrently</div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('orchestrate')">Orchestrate</div>
+      <div class="tab" onclick="showTab('parallel')">Parallel Workers</div>
+      <div class="tab" onclick="showTab('summarize')">Summarizer</div>
+    </div>
+
+    <div class="code-preview" id="codePreview"></div>
+    <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy code</button>
+  </div>
+</div>
+
+<script>
+let activeTab = 'orchestrate';
+
+const codes = {
+  orchestrate: () => `import asyncio
+import anthropic
+
+# Orchestrator uses tools to trigger workers
+ORCHESTRATOR_TOOLS = [
+    {"name": "run_bug_finder", "description": "Runs Bug Finder agent", ...},
+    {"name": "run_style_review", "description": "Runs Style agent", ...},
+]
+
+async def orchestrate(code: str) -> str:
+    client = anthropic.Anthropic()
+
+    # Orchestrator decides what to run
+    response = client.messages.create(
+        model="claude-sonnet-4-6",
+        system="""${document.getElementById('orchPrompt').value.replace(/\n/g,'\\n')}""",
+        tools=ORCHESTRATOR_TOOLS,
+        messages=[{"role": "user", "content": f"Review: {code}"}],
+    )
+    # (collect tool_use blocks → worker_calls list)
+
+    # ── PARALLEL FAN-OUT ─────────────────────────
+    bugs, style_notes = await asyncio.gather(
+        run_bug_finder_async(code),   # ← starts simultaneously
+        run_style_agent_async(code),  # ← starts simultaneously
+    )
+    # Both run at the same time. We wait for BOTH to finish.
+
+    # ── FAN-IN ────────────────────────────────────
+    report = run_summarizer(code, bugs, style_notes)
+    return report`,
+
+  parallel: () => `import anthropic
+
+# Async worker — identical logic to sync, but awaitable
+async def run_worker_async(name, system, user_msg) -> list:
+    client = anthropic.AsyncAnthropic()  # ← async client
+    messages = [{"role": "user", "content": user_msg}]
+
+    while True:  # same agent loop, just async
+        response = await client.messages.create(  # ← await
+            model="claude-sonnet-4-6",
+            system=system,
+            messages=messages,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+
+        if response.stop_reason == "end_turn":
+            return parse_json(response)
+
+        if response.stop_reason == "tool_use":
+            results = await handle_tools_async(response)
+            messages.append({"role": "user", "content": results})
+
+# Two concrete workers
+async def run_bug_finder_async(code):
+    return await run_worker_async(
+        "BugFinder",
+        """${document.getElementById('bugPrompt').value.replace(/\n/g,'\\n')}""",
+        f"Find bugs:\\n{code}",
+    )
+
+async def run_style_agent_async(code):
+    return await run_worker_async(
+        "StyleAgent",
+        """${document.getElementById('stylePrompt').value.replace(/\n/g,'\\n')}""",
+        f"Review style:\\n{code}",
+    )`,
+
+  summarize: () => `def run_summarizer(code, bugs, style_notes) -> str:
+    """Fan-in: receives results from both workers, writes final report."""
+    client = anthropic.Anthropic()
+
+    context = (
+        f"Code:\\n\`\`\`python\\n{code}\\n\`\`\`\\n\\n"
+        f"Bugs ({len(bugs)} found):\\n{json.dumps(bugs, indent=2)}\\n\\n"
+        f"Style ({len(style_notes)} issues):\\n{json.dumps(style_notes, indent=2)}"
+    )
+
+    response = client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=1024,
+        system="""${document.getElementById('summPrompt').value.replace(/\n/g,'\\n')}""",
+        messages=[{"role": "user", "content": context}],
+    )
+
+    return response.content[0].text  # plain text report`
+};
+
+function showTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['orchestrate','parallel','summarize'][i] === tab);
+  });
+  updateCode();
+}
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function syntaxHighlight(code) {
+  return escapeHtml(code)
+    .replace(/(#[^\n]*)/g, '<span class="comment">$1</span>')
+    .replace(/\b(import|from|def|return|while|if|for|in|True|False|None|and|or|not|async|await)\b/g, '<span class="kw">$1</span>')
+    .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="str">$1</span>');
+}
+
+function updateCode() {
+  document.getElementById('codePreview').innerHTML = syntaxHighlight(codes[activeTab]());
+}
+
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById('codePreview').textContent).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy code'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+updateCode();
+</script>
+</body>
+</html>
